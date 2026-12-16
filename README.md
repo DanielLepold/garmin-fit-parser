@@ -2,7 +2,10 @@
 
 A Python tool that downloads your recent Garmin activities, extracts metrics from `.fit` files, and displays an interactive multi-panel dashboard — with per-run panel selection. It also has a [morning HRV check](#morning-hrv-and-poincaré-plot): RR-interval metrics, a Poincaré plot and a trend against your own normal range, from a six-minute chest strap recording.
 
-**Medium article:** https://medium.com/@daniel.lepold/visualise-your-precise-vo₂-max-from-garmin-data-in-python-2d76e50e437c
+**Medium articles:**
+
+- [Visualise your precise VO₂ Max from Garmin data in Python](https://medium.com/@daniel.lepold/visualise-your-precise-vo%E2%82%82-max-from-garmin-data-in-python-2d76e50e437c): the activity dashboard
+- [A free recovery check at home: morning HRV with a Garmin and a chest strap](https://medium.com/@daniel.lepold/a-free-recovery-check-at-home-morning-hrv-with-a-garmin-and-a-chest-strap-e1f4a0a82dd3): the morning HRV check
 
 ---
 
@@ -19,6 +22,8 @@ A Python tool that downloads your recent Garmin activities, extracts metrics fro
 ---
 
 ## Dashboard panels
+
+**Medium article:** [Visualise your precise VO₂ Max from Garmin data in Python](https://medium.com/@daniel.lepold/visualise-your-precise-vo%E2%82%82-max-from-garmin-data-in-python-2d76e50e437c)
 
 At startup you choose which panels to display (1, 2 or all 3):
 
@@ -45,7 +50,7 @@ Enter numbers separated by commas (e.g. 1,3) or press Enter for all:
 
 A six-minute recovery check you can do at home with a Garmin watch and a chest strap. The `hrv` command reads the beat-to-beat (RR) intervals from the recording, cleans them, computes the standard HRV metrics, draws a Poincaré plot, and compares the result with your own normal range over the last four weeks to suggest how hard to train today.
 
-**Medium article:** ARTICLE_URL
+**Medium article:** [A free recovery check at home: morning HRV with a Garmin and a chest strap](https://medium.com/@daniel.lepold/a-free-recovery-check-at-home-morning-hrv-with-a-garmin-and-a-chest-strap-e1f4a0a82dd3)
 
 ### What you need
 
