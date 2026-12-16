@@ -6,8 +6,9 @@ __pycache__/
 venv/
 src/build/
 src/dist/
-src/temp/
+src/temp
 src/*.spec
 src/*.zip
 .DS_Store
 src/test_run.py
+out/

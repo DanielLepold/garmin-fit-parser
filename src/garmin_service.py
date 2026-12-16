@@ -69,12 +69,28 @@ class GarminService:
         Returns:
             List of activity dicts with metadata and raw .fit binary.
         """
+        return self._download(number, SUPPORTED_ACTIVITY_TYPES)
+
+    def download_recent(self, number: int) -> list[dict]:
+        """
+        Downloads the most recent activities of any type (e.g. the morning HRV
+        recording, which is usually "other" or "indoor_cardio").
+
+        Args:
+            number: How many recent activities to fetch from the API.
+
+        Returns:
+            List of activity dicts with metadata and raw .fit binary.
+        """
+        return self._download(number, None)
+
+    def _download(self, number: int, activity_types: Optional[set[str]]) -> list[dict]:
         activities = self.client.get_activities(0, number)
         result: list[dict[str, Any]] = []
 
         for activity in activities:
             activity_type = activity.get("activityType", {}).get("typeKey", "").lower()
-            if activity_type not in SUPPORTED_ACTIVITY_TYPES:
+            if activity_types is not None and activity_type not in activity_types:
                 continue
 
             activity_id = activity.get("activityId")

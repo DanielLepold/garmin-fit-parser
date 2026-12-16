@@ -1,6 +1,6 @@
 # Garmin Activity Dashboard
 
-A Python tool that downloads your recent Garmin activities, extracts metrics from `.fit` files, and displays an interactive multi-panel dashboard — with per-run panel selection.
+A Python tool that downloads your recent Garmin activities, extracts metrics from `.fit` files, and displays an interactive multi-panel dashboard — with per-run panel selection. It also has a [morning HRV check](#morning-hrv-and-poincaré-plot): RR-interval metrics, a Poincaré plot and a trend against your own normal range, from a six-minute chest strap recording.
 
 **Medium article:** https://medium.com/@daniel.lepold/visualise-your-precise-vo₂-max-from-garmin-data-in-python-2d76e50e437c
 
@@ -41,6 +41,74 @@ Enter numbers separated by commas (e.g. 1,3) or press Enter for all:
 
 ---
 
+## Morning HRV and Poincaré plot
+
+A six-minute recovery check you can do at home with a Garmin watch and a chest strap. The `hrv` command reads the beat-to-beat (RR) intervals from the recording, cleans them, computes the standard HRV metrics, draws a Poincaré plot, and compares the result with your own normal range over the last four weeks to suggest how hard to train today.
+
+**Medium article:** ARTICLE_URL
+
+### What you need
+
+- A Garmin watch with **Log HRV**: Settings > System > Advanced > Data Recording > Log HRV (the menu path varies a little between models).
+- A chest strap paired with the watch (e.g. Garmin HRM series or Polar H10). The optical wrist sensor does not record RR intervals.
+
+### The protocol
+
+1. Measure right after waking, after the bathroom, before coffee and before checking your phone; same time and same position every day.
+2. Put on the strap (moisten the electrodes), sit down, and start an ordinary indoor activity (e.g. *Other* or *Cardio*), not a Health Snapshot.
+3. Sit still and breathe normally for about 6.5 minutes. The first minute is skipped while your heart rate settles; the next 5 minutes are analysed.
+4. Save the activity. Either download it with `--download`, or export it from Garmin Connect web (activity > gear icon > *Export Original*) and use `--file`.
+
+### Run it
+
+```bash
+cd src
+python main.py hrv --file ~/Downloads/1234567890.zip          # a local .fit or .zip
+python main.py hrv --download --days 7                         # last 7 days from Garmin Connect
+python main.py hrv --file a.zip --file b.zip --out ../out      # several days, save the PNGs
+```
+
+```
+2026-12-17  accepted  beats 278  artefacts 0.0%
+  mean HR 55.8 bpm  RMSSD 43.8 ms  lnRMSSD 3.78  SDNN 44.9 ms
+  SD1 31.0 ms  SD2 55.5 ms  SD1/SD2 0.56
+  7-day lnRMSSD 3.75 (n=7)  baseline 3.72 (n=26)  band 3.65-3.79
+  Train as planned.
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--settle` | 60 | seconds skipped at the start |
+| `--window` | 300 | analysis window in seconds; a recording with less than 240 s of usable data is rejected |
+| `--max-artefacts` | 5.0 | reject the recording above this percentage of corrected beats |
+| `--axis-min`, `--axis-max` | 500, 1500 | fixed Poincaré axes (ms), so plots from different days compare side by side |
+| `--history` | `~/.garmin-fit-parser/morning_hrv.csv` | where accepted days are stored |
+| `--out DIR` |  | save `poincare_<date>.png` and `trend_<date>.png` |
+| `--no-plot`, `--no-history` |  | skip the plot windows / don't read or write the history |
+
+![Example Poincaré plot](docs/figures/poincare-example.png)
+
+The ellipse is drawn at 2 × SD1 across the identity line and 2 × SD2 along it, so it encloses most of the points. A rested morning gives a long, wide ellipse; a tired one a small, round cloud at a faster heart rate:
+
+![Rested vs tired morning](docs/figures/poincare-rested-vs-tired.png)
+
+![Example trend](docs/figures/trend-example.png)
+
+*All figures are made from synthetic data (`python docs/figures/make_figures.py`).*
+
+### What it computes
+
+- **Cleaning.** RR values outside 300–2000 ms are dropped (this also removes the 5000 ms placeholders Garmin writes when the strap loses contact). The remaining beats are classified and corrected with the Lipponen & Tarvainen (2019) algorithm, as implemented in [NeuroKit2](https://github.com/neuropsychology/NeuroKit). A recording with more than 5% corrected beats, or less than 240 s of usable data, is rejected.
+- **Metrics.** Mean HR, RMSSD, lnRMSSD, SDNN, and the Poincaré descriptors SD1 = RMSSD/√2 and SD2 = √(2·SDNN² − SD1²) (Brennan et al. 2001).
+- **Trend.** lnRMSSD; the 7-day rolling mean needs at least 3 measurements in the week (Plews et al. 2014). The normal range is the mean ± 0.5 SD of the previous 28 days, today excluded, from at least 14 measurements (Nuuttila et al. 2022).
+- **Decision.** Today and the 7-day mean both below the range: rest or very easy. The 7-day mean below: easy only. Today below: easy, no intervals. Otherwise: train as planned (Kiviniemi et al. 2007; Plews et al. 2012, 2013). A 7-day mean above the range never upgrades the day; it adds a warning, because HRV can rise with overreaching (Le Meur et al. 2013).
+
+The 1-minute settling period follows Flatt & Esco (2016) and Krejčí et al. (2018), who found one minute enough for lnRMSSD to stabilise; both measured lying down, so for a seated recording it is an extrapolation. The 240 s minimum and the 5% artefact limit are practical choices of this tool, not values from a study.
+
+Your history stays on your machine in `~/.garmin-fit-parser/`. Nothing is uploaded anywhere. This is a training aid, not a medical device.
+
+---
+
 ## Quick start
 
 ### 1. Clone
@@ -74,6 +142,8 @@ Password is entered interactively (hidden input). On first run with 2FA enabled 
 --number    Number of recent activities to fetch  (default: 50)
 --gui       Launch the tkinter GUI instead of CLI
 ```
+
+For the morning HRV check, see `python main.py hrv --help` and the [section above](#morning-hrv-and-poincaré-plot).
 
 ### Environment variables (optional)
 
@@ -189,7 +259,16 @@ garmin-fit-parser/
 │   ├── fit_sdk_parser.py  # FIT file decoder — extracts VO₂ Max
 │   ├── visualisation.py   # Multi-panel matplotlib dashboard
 │   ├── gui.py             # tkinter GUI (--gui flag)
-│   └── utils.py           # FIT zip extraction helper
+│   ├── utils.py           # FIT zip extraction helper
+│   ├── rr_extract.py      # RR intervals from FIT hrv messages
+│   ├── artefacts.py       # RR pre-filter + Lipponen & Tarvainen correction (NeuroKit2)
+│   ├── hrv_metrics.py     # Window selection, RMSSD, SDNN, SD1, SD2
+│   ├── hrv_history.py     # Local history, 7-day mean, normal range, decision
+│   ├── poincare_plot.py   # Poincaré and trend plots
+│   └── synthetic.py       # Synthetic RR series for tests and examples
+├── tests/                 # pytest suite (pip install -r requirements-dev.txt; pytest)
+├── docs/article/          # Medium article draft for the morning HRV check
+├── docs/figures/          # Example figures from synthetic data (make_figures.py)
 ├── requirements.txt
 └── README.md
 ```
@@ -202,6 +281,8 @@ garmin-fit-parser/
 - `garminconnect==0.2.26`
 - `garmin-fit-sdk==21.158.0`
 - `matplotlib==3.10.1`
+- `numpy==2.2.5`
+- `neurokit2==0.3.0` (MIT; pulls in scipy and pandas)
 - `tkinter` (bundled with Python)
 
 ---
@@ -216,6 +297,7 @@ This tool runs **entirely on your local machine**. No data is collected, transmi
 | Garmin OAuth tokens | Saved locally to `~/.garminconnect/` on your machine. Never sent anywhere except to Garmin's own servers. Delete this folder at any time to remove them. |
 | Activity data (FIT files, HR, distance, etc.) | Fetched from Garmin Connect and held in memory for the duration of the process. Nothing is written to disk. |
 | VO₂ Max and other health metrics | Processed in memory and displayed locally. Never logged, stored, or transmitted. |
+| Morning HRV results | The `hrv` command keeps one row per day in `~/.garmin-fit-parser/morning_hrv.csv` on your machine (disable with `--no-history`), and saves PNGs only if you pass `--out`. Never transmitted. |
 
 All communication goes directly between your machine and the official [Garmin Connect API](https://connect.garmin.com). This project has no backend, no analytics, and no third-party integrations.
 
@@ -224,3 +306,9 @@ All communication goes directly between your machine and the official [Garmin Co
 ## Disclaimer
 
 Not affiliated with Garmin. Use at your own discretion.
+
+---
+
+## License
+
+[MIT](LICENSE)
